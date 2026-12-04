@@ -63,3 +63,25 @@ test('every workflow file shipped by the kit is valid YAML with jobs', async () 
     assert.ok(doc && typeof doc.jobs === 'object' && Object.keys(doc.jobs).length > 0, `${f} defines jobs`);
   }
 });
+
+// CI cost guards for the workflows a template ships (release workflows run on tags and are exempt).
+test('template CI workflows cancel superseded PR runs, never main pushes, and only main writes the Rust cache', async () => {
+  const { parse } = await import('yaml');
+  for (const t of readdirSync(join(KIT_ROOT, 'templates'))) {
+    const dir = join(KIT_ROOT, 'templates', t, '.github', 'workflows');
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((n) => /\.ya?ml$/.test(n) && !/release/.test(n))) {
+      const doc = parse(readFileSync(join(dir, f), 'utf8'));
+      const on = doc.on ?? {};
+      if (on.pull_request !== undefined && on.push !== undefined) {
+        assert.ok(doc.concurrency, `${t}/${f} has a concurrency group`);
+        assert.match(String(doc.concurrency['cancel-in-progress']), /event_name (!= 'push'|== 'pull_request')/, `${t}/${f} never cancels main pushes`);
+      }
+      for (const job of Object.values(doc.jobs)) for (const s of job.steps ?? []) {
+        if (String(s.uses ?? '').startsWith('Swatinem/rust-cache')) assert.match(String(s.with?.['save-if'] ?? ''), /refs\/heads\/main/, `${t}/${f}: rust-cache save-if main`);
+        // A docs-only skip must never apply to pushes: the deploy trusts a green `verify` on main.
+        if (s.id === 'scope') assert.match(s.run, /pull_request/, `${t}/${f}: docs-only skip is for pull requests only`);
+      }
+    }
+  }
+});
