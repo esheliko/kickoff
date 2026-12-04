@@ -93,6 +93,13 @@ test('template CI workflows cancel superseded PR runs, never main pushes, and on
         // A docs-only skip must never apply to pushes: the deploy trusts a green `verify` on main.
         if (s.id === 'scope') assert.match(s.run, /pull_request/, `${t}/${f}: docs-only skip is for pull requests only`);
       }
+      // An aggregating `verify` (the required check) must wait for every job that does not itself come after it, and run even when one failed.
+      const v = doc.jobs.verify;
+      if (v?.needs) {
+        const needs = [v.needs].flat();
+        assert.match(String(v.if ?? ''), /always\(\)/, `${t}/${f}: aggregating verify runs if: always()`);
+        for (const [id, job] of Object.entries(doc.jobs)) if (id !== 'verify' && ![job.needs ?? []].flat().includes('verify')) assert.ok(needs.includes(id), `${t}/${f}: verify needs ${id}`);
+      }
     }
   }
 });

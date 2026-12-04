@@ -27,9 +27,22 @@ jobs:
         with: { targets: 'wasm32-unknown-unknown,aarch64-apple-darwin,x86_64-apple-darwin' }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: '. -> target' }
-      - name: wasm-bindgen CLI
+      - name: wasm-bindgen CLI version (pinned in crates/wasm/Cargo.toml)
+        id: wbg
         shell: bash
-        run: cargo install wasm-bindgen-cli --version "$(grep -oE 'wasm-bindgen *= *"=?[0-9.]+' crates/wasm/Cargo.toml | grep -oE '[0-9.]+$' | head -1)" --locked
+        run: echo "v=$(grep -oE 'wasm-bindgen *= *"=?[0-9.]+' crates/wasm/Cargo.toml | grep -oE '[0-9.]+$' | head -1)" >> "$GITHUB_OUTPUT"
+      # Cached per runner image and version (a tag run can restore what main or an earlier run of the same tag saved), so most runs skip the ~2 min compile.
+      - uses: actions/cache@v4
+        id: wbgcache
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/bin/wasm-bindgen.exe
+          key: wasm-bindgen-release-${{ matrix.os }}-${{ runner.arch }}-${{ steps.wbg.outputs.v }}
+      - name: wasm-bindgen CLI
+        if: steps.wbgcache.outputs.cache-hit != 'true'
+        shell: bash
+        run: cargo install wasm-bindgen-cli --version ${{ steps.wbg.outputs.v }} --locked
       - if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update

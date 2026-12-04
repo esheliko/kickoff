@@ -69,6 +69,12 @@ export function pickOwner(ranked, commits) {
   return null;
 }
 
+/** Pure: the check runs whose annotations explain a red `verify`: verify itself, then every other failed job of the same check suite (workflow run). */
+export function annotatedRuns(run, checkRuns) {
+  const failed = (checkRuns ?? []).filter((r) => r.id !== run.id && r.conclusion === 'failure' && r.check_suite?.id != null && r.check_suite.id === run.check_suite?.id);
+  return [run, ...failed];
+}
+
 function checkOf(sha) {
   const runs = gh(`repos/${REPO}/commits/${sha}/check-runs?per_page=100`).check_runs.filter((r) => r.name === CHECK);
   runs.sort((a, b) => Date.parse(b.started_at ?? 0) - Date.parse(a.started_at ?? 0));
@@ -137,7 +143,9 @@ async function main() {
   const lines = [`CI \`${CHECK}\` on main @ \`${head.slice(0, 7)}\`: **${v}**`];
   let failures = [];
   if (v === 'fail') {
-    const ann = gh(`repos/${REPO}/check-runs/${run.id}/annotations?per_page=100`).map((a) => a.message ?? '');
+    // When `verify` only aggregates parallel CI jobs, the test annotations sit on the failed jobs of the same run; a single-job `verify` reads just itself.
+    const all = gh(`repos/${REPO}/commits/${head}/check-runs?per_page=100`).check_runs;
+    const ann = annotatedRuns(run, all).flatMap((r) => gh(`repos/${REPO}/check-runs/${r.id}/annotations?per_page=100`).map((a) => a.message ?? ''));
     failures = parseFailures(ann);
     const green = lastGreenBefore(head);
     const commits = commitsSince(green, head);
