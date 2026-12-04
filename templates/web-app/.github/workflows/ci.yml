@@ -30,31 +30,55 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: Docs-only pull request? (then the rest is skipped but `verify` still reports green; pushes to main always run in full)
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          full=true
+          if [ "${{ github.event_name }}" = pull_request ] && git fetch -q --depth=1 origin "$BASE"; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            # Docs = docs/** and *.md, except the files checks read (CLAUDE.md and DEPLOYING.md rules sync, process/ changelog).
+            code=$(printf '%s\n' "$files" | grep -vE '^docs/|\.md$' || true)
+            checked=$(printf '%s\n' "$files" | grep -E '^(CLAUDE|DEPLOYING)\.md$|^process/' || true)
+            if [ -n "$files" ] && [ -z "$code" ] && [ -z "$checked" ]; then full=false; echo "::notice::Docs-only change: lint, tests, build and smoke skipped."; fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.full == 'true'
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
+        if: steps.scope.outputs.full == 'true'
       - name: Lint (includes the client/server import boundary check)
+        if: steps.scope.outputs.full == 'true'
         run: npm run lint
       - run: npm run typecheck
+        if: steps.scope.outputs.full == 'true'
       - name: Unit tests
+        if: steps.scope.outputs.full == 'true'
         run: npm test
       - name: Cache Next build
+        if: steps.scope.outputs.full == 'true'
         uses: actions/cache@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts') }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        if: steps.scope.outputs.full == 'true'
       - name: Playwright version (the browser cache key; the lockfile changes far more often than the browser build does)
+        if: steps.scope.outputs.full == 'true'
         id: pwv
         run: echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browser
+        if: steps.scope.outputs.full == 'true'
         id: pw
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ steps.pwv.outputs.v }}
       - name: Install browser
+        if: steps.scope.outputs.full == 'true'
         run: |
           # The runner's apt mirrors fail to resolve now and then: retry a few times before calling it a failure.
           for i in 1 2 3; do
@@ -63,6 +87,7 @@ jobs:
             echo "::warning::browser install failed (try $i), retrying in 30s"; sleep 30
           done
       - name: Smoke test (signed-out pages always; signed-in pages when SMOKE_* secrets are set)
+        if: steps.scope.outputs.full == 'true'
         run: |
           if [ -z "$SMOKE_EMAIL" ] || [ -z "$SMOKE_PASSWORD" ]; then echo "::warning::SMOKE_EMAIL/SMOKE_PASSWORD secrets missing: only signed-out pages are smoke-tested. See DEPLOYING.md > Smoke test."; fi
           # One server, two concurrent runs: `core` (behaviour + smoke) writes to the shared test user so it stays on one worker;

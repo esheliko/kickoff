@@ -7,6 +7,9 @@ on:
     branches: [main]
     paths: ['crates/**', 'apps/desktop/**']
   workflow_dispatch:
+concurrency:
+  group: desktop-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # superseded PR runs are cancelled; main pushes never are
 permissions:
   contents: read
 jobs:
@@ -17,7 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: 'apps/desktop/src-tauri -> target' }
+        with:
+          workspaces: 'apps/desktop/src-tauri -> target'
+          save-if: ${{ github.ref == 'refs/heads/main' }} # only main writes the cache; pull requests restore it
       - name: System libraries for the webview
         run: |
           sudo apt-get update

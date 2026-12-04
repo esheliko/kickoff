@@ -1,10 +1,16 @@
 name: Kit CI
 # Proves every template (and seed) still composes into a project that passes its own checks. Runs on changes to the kit itself.
+# Each matrix entry checks only what can affect it: a change only under templates/web-app does not rebuild cross-platform-app, and a docs-only change
+# (root README/CLAUDE.md, root .claude/, the new-project workflow) runs just the kit's own unit tests. The job still reports either way.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: kit-ci-${{ github.event_name }}-${{ github.ref }}
+  # Pull requests cancel superseded runs; pushes to main never cancel each other (every main commit gets a verdict).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -15,26 +21,57 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { template: web-app, seed: '' }
-          - { template: cross-platform-app, seed: overcut }
+          - { template: web-app, seed: '', rust: false }
+          - { template: cross-platform-app, seed: overcut, rust: true }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund && npm test
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Does this change affect this template? (manual runs, new branches and unknown bases always check)
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          TEMPLATE: ${{ matrix.template }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          full=true
+          if [ "$EVENT" != workflow_dispatch ] && [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git fetch -q --depth=1 origin "$BASE"; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            # Paths that can never change this entry's composed project: root docs, root .claude/, the new-project workflow, other templates, other seeds.
+            relevant=$(printf '%s\n' "$files" | grep -vE '^(README|CLAUDE)\.md$|^\.claude/|^\.github/workflows/new-project\.yml$' | grep -vE "^templates/" | grep -vE "^seeds/" || true)
+            mine=$(printf '%s\n' "$files" | grep -E "^templates/$TEMPLATE/${SEED:+|^seeds/$SEED/}" || true)
+            if [ -n "$files" ] && [ -z "$relevant" ] && [ -z "$mine" ]; then full=false; fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          [ "$full" = true ] || echo "::notice::No change affects $TEMPLATE: compose + verify skipped (kit unit tests ran)."
+      - name: npm download cache (the composed project lives in $RUNNER_TEMP, so setup-node's cache cannot see its lockfile)
+        if: steps.scope.outputs.full == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ matrix.template }}-${{ hashFiles(format('templates/{0}/package-lock.json', matrix.template)) }}
+          restore-keys: npm-${{ runner.os }}-${{ matrix.template }}-
+      - if: steps.scope.outputs.full == 'true' && matrix.rust
+        uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown, components: 'rustfmt, clippy' }
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: '${{ runner.temp }}/project -> target' }
+      - if: steps.scope.outputs.full == 'true' && matrix.rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '${{ runner.temp }}/project -> target'
+          # Only main writes the cache; pull requests restore main's (PR-scoped caches are never reused and only evict main's).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: wasm-bindgen CLI (version pinned in the template's crates/wasm/Cargo.toml; cached)
-        if: matrix.template == 'cross-platform-app'
+        if: steps.scope.outputs.full == 'true' && matrix.rust
         id: wbg
         run: echo "v=$(grep -oP 'wasm-bindgen\s*=\s*"=?\K[0-9.]+' templates/cross-platform-app/crates/wasm/Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
-      - if: matrix.template == 'cross-platform-app'
+      - if: steps.scope.outputs.full == 'true' && matrix.rust
         uses: actions/cache@v4
         id: wbgcache
         with: { path: ~/.cargo/bin/wasm-bindgen, key: 'wasm-bindgen-${{ runner.os }}-${{ steps.wbg.outputs.v }}' }
-      - if: matrix.template == 'cross-platform-app' && steps.wbgcache.outputs.cache-hit != 'true'
+      - if: steps.scope.outputs.full == 'true' && matrix.rust && steps.wbgcache.outputs.cache-hit != 'true'
         run: cargo install wasm-bindgen-cli --version ${{ steps.wbg.outputs.v }} --locked
       - name: Compose and verify
+        if: steps.scope.outputs.full == 'true'
         run: node tools/check-template.mjs ${{ matrix.template }} "$RUNNER_TEMP/project" --build ${{ matrix.seed && format('--seed {0}', matrix.seed) || '' }}
