@@ -108,6 +108,23 @@
       "claudeMd": [],
       "sessionHook": "SCREENSHOTS: show one (node scripts/shot.mjs, SendUserFile) for any visual complaint or visual choice of yours; skip only if the owner dictated the exact look or nothing visible changes (CLAUDE.md).",
       "promptHook": "screenshot any visual change you chose or were told about"
+    },
+    {
+      "id": "agent-roles",
+      "title": "Leads, workers and polish sessions follow their playbooks",
+      "added": "2026-12-04",
+      "decidedBy": "owner",
+      "enforcedBy": [
+        "hook"
+      ],
+      "reviewed": "2026-12-04",
+      "why": "From the OverCut M2 and M2.1 retros (2026-11-30, 2026-12-02): a milestone was claimed done three times, parallel lane merges broke the branch, lanes shared files, scope grew after it was fixed, audit additions were later removed by the owner, a phone fix was redone the next morning, tablet regressed in five rounds and finding IDs were reused. The playbooks below came out of it; process/lessons.md has the detail.",
+      "claudeMd": [
+        "> ## ⚠️ STANDING RULE: leads, workers and polish sessions follow their playbooks",
+        "> Owner, 2026-12-04. A session that drives a milestone with worker sessions runs `/lead` (`.claude/skills/lead/SKILL.md`: one kickoff ask, one ledger, waves of at most 3 workers with exclusive files, one merge at a time, one exit claim) and briefs every worker with `process/worker-brief.md`. UI/UX polish, a round or a single owner UX fix, runs `/polish` (`.claude/skills/polish/SKILL.md`; UX lanes also get `process/polish-brief.md`). Never reverse an entry in `docs/features/ux-decisions.md` without the owner."
+      ],
+      "sessionHook": "ROLES: a milestone lead runs /lead and briefs workers with process/worker-brief.md; UI/UX polish (a round or an owner UX fix) runs /polish; never reverse docs/features/ux-decisions.md without the owner.",
+      "promptHook": ""
     }
   ]
 }

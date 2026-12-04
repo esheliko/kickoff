@@ -8,7 +8,7 @@ Templates for new projects. Tell a Claude session: **"create a kickoff project t
 | `templates/web-app` | Next.js 16 + Supabase + Vercel, with Deploy Manager, smoke tests and the work model. |
 | `templates/cross-platform-app` | One codebase for web (PWA), desktop and mobile: Rust engine compiled to WebAssembly and native, React UI, Tauri 2 shells, static Vercel deploy, tag-based native releases, and the work model. No backend. |
 
-Every template also gets `kit/core`: standing rules, reply tags, hooks, `process/rules.json`, CI-status scripts and the process skill.
+Every template also gets `kit/core`: standing rules, reply tags, hooks, `process/rules.json`, CI-status scripts, the process skill, and the agent-role playbooks: `/lead` (milestone lead) with `process/worker-brief.md` for its workers, `/polish` (UI/UX polish rounds and owner UX fixes) with `process/polish-brief.md`, and the `docs/features/ux-decisions.md` register.
 
 ## Seeds
 A seed is project-specific starter content layered on a template (docs, roadmap, extra modules). `seeds/overcut` turns `cross-platform-app` into Overcut, a free cross-platform video editor: product docs, roadmap, architecture, implementation plan, ADRs, engine crate skeleton and an empty responsive editor shell. Run the workflow with `template=cross-platform-app`, `seed=overcut`.

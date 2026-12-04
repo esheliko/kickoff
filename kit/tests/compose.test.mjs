@@ -42,8 +42,19 @@ for (const template of listTemplates()) {
     assert.deepEqual(plan(readJson(join(out, FILES.rules)), cur).problems, []);
     assert.doesNotMatch(readFileSync(join(out, 'process/rules.json'), 'utf8'), /<<[A-Z_]+>>/);
     assert.ok(readdirSync(join(out, 'tests/unit')).includes('rules.test.ts'));
+    // agent-role playbooks ship in every project, with the project's name filled in and the standing rule pointing at them
+    for (const f of ['.claude/skills/lead/SKILL.md', '.claude/skills/polish/SKILL.md', 'process/worker-brief.md', 'process/polish-brief.md', 'docs/features/ux-decisions.md']) assert.ok(existsSync(join(out, f)), `${f} exists`);
+    assert.match(readFileSync(join(out, '.claude/skills/lead/SKILL.md'), 'utf8'), /lead \(orchestrator\) session for Sample\./);
+    const claude = readFileSync(join(out, 'CLAUDE.md'), 'utf8');
+    for (const s of ['/lead', '/polish', 'process/worker-brief.md', 'docs/features/ux-decisions.md']) assert.ok(claude.includes(s), `CLAUDE.md names ${s}`);
   });
 }
+
+test('agent-role playbooks carry no stack words (they ship to every template)', () => {
+  for (const f of ['kit/core/.claude/skills/lead/SKILL.md', 'kit/core/.claude/skills/polish/SKILL.md', 'kit/core/process/worker-brief.md', 'kit/core/process/polish-brief.md', 'kit/core/docs/features/ux-decisions.md']) {
+    assert.doesNotMatch(readFileSync(join(KIT_ROOT, f), 'utf8'), /vercel|supabase|next\.config|deploy-now|tauri|wasm|cargo|overcut/i, f);
+  }
+});
 
 test('a seed must belong to its template', () => {
   assert.throws(() => composeProject({ template: 'web-app', seed: 'no-such-seed', out: join(tmpdir(), 'x'), vars: {} }), /unknown seed/);

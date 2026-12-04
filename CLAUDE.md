@@ -1,7 +1,7 @@
 # kickoff: project templates
 
 A GitHub repo that creates new projects. A project is composed from **layers**, later layers overwrite earlier files:
-1. `kit/core/`: the work model every project gets (standing rules in `process/rules.json`, hooks, `/process` skill, CI-status scripts, their tests, issue template).
+1. `kit/core/`: the work model every project gets (standing rules in `process/rules.json`, hooks, `/process` skill, CI-status scripts, their tests, issue template), plus the agent-role playbooks (`/lead`, `/polish`, `process/worker-brief.md`, `process/polish-brief.md`, `docs/features/ux-decisions.md`; rule `agent-roles`). Keep them stack-neutral (a test checks); a project fills in its own details in the ledger and briefs.
 2. `templates/<name>/`: one technology stack, with `template.json` (manifest), `{{PLACEHOLDERS}}`, its own `scripts/bootstrap.mjs`. Have: `web-app` (Next.js + Supabase + Vercel), `cross-platform-app` (Rust engine -> WASM + native, React UI, Tauri shells, Vercel static).
 3. `seeds/<name>/` (optional): project-specific starter content on a template (docs, extra modules); `seed.json`, `CLAUDE.seed.md`. Have: `overcut`.
 Other: `kit/lib/` (compose + shared bootstrap helpers, tested in `kit/tests/`), `kit/snippets/` (CLAUDE.md sections shared via `<!-- kit:include name -->`), `.github/workflows/new-project.yml` (creates a project, no manual steps; inputs `template`, optional `seed`), `.claude/skills/new-project/` (how a session runs it), `tools/` (local checks).

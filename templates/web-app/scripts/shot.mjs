@@ -4,7 +4,7 @@
  *
  *   node scripts/shot.mjs "/watching?k=tv-79744&s=3&e=8" --click "Brent Huff" --sel "section:has-text('episodes of')" --out /tmp/here.png
  *
- * Flags: --out FILE (default shot.png in the scratchpad or /tmp)   --phone (390x844, default laptop-ish 820x900; or --w N --h N)
+ * Flags: --out FILE (default shot.png in the scratchpad or /tmp)   --phone (390x844 touch), --tablet (1024x768 touch), --desktop (1440x900); default laptop-ish 820x900; or --w N --h N
  *        --click TEXT (repeatable: click the element with this exact text, in order; "aria:About Foo" clicks the button with that accessible name)   --sel CSS (screenshot only that element)
  *        --type TEXT (type into the last visible search box)   --hover-avatar NAME (after the clicks, hover that cast row's photo)
  *        --mock 'GLOB={json}' (repeatable, fake an API answer)   --scroll PX (scroll the Finder list first)   --full (whole page)   --wait MS (extra settle time, default 1500)   --text TEXT (wait until the page shows it)
@@ -23,8 +23,9 @@ const flag = (n) => argv.includes(`--${n}`);
 const vals = (n) => argv.flatMap((a, i) => (a === `--${n}` ? [argv[i + 1]] : []));
 const one = (n, d) => vals(n)[0] ?? d;
 const route = argv.find((a, i) => a.startsWith("/") && !(argv[i - 1] || "").startsWith("--")) ?? "/library";
-const phone = flag("phone");
-const W = Number(one("w", phone ? 390 : 820)), H = Number(one("h", phone ? 844 : 900));
+const phone = flag("phone"), tablet = flag("tablet"), desktop = flag("desktop");
+const [dw, dh] = phone ? [390, 844] : tablet ? [1024, 768] : desktop ? [1440, 900] : [820, 900];
+const W = Number(one("w", dw)), H = Number(one("h", dh));
 const out = one("out", path.join(process.env.CLAUDE_SCRATCHPAD || "/tmp", "shot.png"));
 for (const v of ["SMOKE_EMAIL", "SMOKE_PASSWORD"]) if (!process.env[v]) { console.error(`${v} is not set; cannot sign in.`); process.exit(2); }
 
@@ -42,7 +43,7 @@ const done = (code) => { server?.kill(); process.exit(code); };
 try {
   const chrome = process.env.PLAYWRIGHT_CHROMIUM_PATH || (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
   const b = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
-  const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+  const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, ...(phone ? { isMobile: true, hasTouch: true } : tablet ? { hasTouch: true } : {}) });
   const page = await ctx.newPage();
   // --mock 'GLOB={json}' (repeatable): answer matching requests with that JSON, e.g. to show UI that needs a service the sandbox lacks.
   for (const m of vals("mock")) { const i = m.indexOf("="); await ctx.route(m.slice(0, i), (r) => r.fulfill({ contentType: "application/json", body: m.slice(i + 1) })); }
