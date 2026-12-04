@@ -8,6 +8,8 @@ There is no server to run. Three things ship:
 | **Desktop apps** (Windows, macOS, Linux) | `.github/workflows/release.yml` builds with Tauri and attaches installers to a draft GitHub Release | when a version tag `vX.Y.Z` is pushed (owner or release session) |
 | **Mobile apps** (iOS, Android) | same workflow once `tauri ios init` / `tauri android init` are committed and signing secrets exist | later milestone; until then the PWA is the mobile app |
 
+**CI shape** (`ci.yml`): `verify` is the one required check and only aggregates parallel jobs: `checks` (lint, typecheck, TypeScript unit tests), `rust` (cargo tests), `build` (engine + web, artifacts `web-dist` and `wasm-pkg`) and `smoke (n/N)` (Playwright, sharded by spec file; add shards in `ci.yml` as `tests/smoke` grows). A docs/process-only pull request (`docs/`, `process/`, `.claude/`, `*.md`) runs `checks` only; pushes to `main` always run in full. A failed `verify` names the failed job; open that job for the test output (`scripts/ci-status.mjs` reads it from there).
+
 Vercel cannot build Rust, so CI builds the engine and web app, then uploads only the result (`scripts/vercel-output.mjs` packs it in the Build Output format and keeps the cross-origin-isolation headers that threaded WebAssembly needs).
 
 ## Repo secrets (set by the project creator)
