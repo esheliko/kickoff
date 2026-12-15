@@ -40,7 +40,8 @@ jobs:
           if [ "$EVENT" != workflow_dispatch ] && [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git fetch -q --depth=1 origin "$BASE"; then
             files=$(git diff --name-only "$BASE" HEAD)
             # Paths that can never change this entry's composed project: root docs, root .claude/, the new-project workflow, other templates, other seeds.
-            relevant=$(printf '%s\n' "$files" | grep -vE '^(README|CLAUDE)\.md$|^\.claude/|^\.github/workflows/new-project\.yml$' | grep -vE "^templates/" | grep -vE "^seeds/" || true)
+            # Owner skills in kit/core are plain markdown with no placeholders: the kit unit tests prove they compose, so a change only there skips the build.
+            relevant=$(printf '%s\n' "$files" | grep -vE '^(README|CLAUDE)\.md$|^\.claude/|^\.github/workflows/new-project\.yml$|^kit/core/\.claude/skills/(ask-the-owner|report-to-the-owner|manage-the-work|verify-before-done|user-simulation|guardrails|learning-loop)/' | grep -vE "^templates/" | grep -vE "^seeds/" || true)
             mine=$(printf '%s\n' "$files" | grep -E "^templates/$TEMPLATE/${SEED:+|^seeds/$SEED/}" || true)
             if [ -n "$files" ] && [ -z "$relevant" ] && [ -z "$mine" ]; then full=false; fi
           fi
