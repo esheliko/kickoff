@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { baseVars, composeProject, expandVars, includeSnippets, listTemplates, readJson, KIT_ROOT } from '../lib/compose.mjs';
 import { FILES, plan } from '../core/scripts/build-rules.mjs';
 
+// The working-with-the-owner skill suite in kit/core/.claude/skills (see README, "Owner skills").
+const OWNER_SKILLS = ['ask-the-owner', 'report-to-the-owner', 'manage-the-work', 'verify-before-done', 'user-simulation', 'guardrails', 'learning-loop'];
+
 test('expandVars fills <<KEY>> everywhere and refuses a hole', () => {
   assert.deepEqual(expandVars({ a: ['x <<K>> y'], b: 1 }, { K: 'v' }), { a: ['x v y'], b: 1 });
   assert.throws(() => expandVars({ a: '<<MISSING>>' }, {}), /MISSING/);
@@ -45,14 +48,28 @@ for (const template of listTemplates()) {
     // agent-role playbooks ship in every project, with the project's name filled in and the standing rule pointing at them
     for (const f of ['.claude/skills/lead/SKILL.md', '.claude/skills/polish/SKILL.md', 'process/worker-brief.md', 'process/polish-brief.md', 'docs/features/ux-decisions.md']) assert.ok(existsSync(join(out, f)), `${f} exists`);
     assert.match(readFileSync(join(out, '.claude/skills/lead/SKILL.md'), 'utf8'), /lead \(orchestrator\) session for Sample\./);
+    // the working-with-the-owner skills ship in every project too
+    for (const s of OWNER_SKILLS) assert.ok(existsSync(join(out, `.claude/skills/${s}/SKILL.md`)), `${s} skill exists`);
     const claude = readFileSync(join(out, 'CLAUDE.md'), 'utf8');
     for (const s of ['/lead', '/polish', 'process/worker-brief.md', 'docs/features/ux-decisions.md']) assert.ok(claude.includes(s), `CLAUDE.md names ${s}`);
   });
 }
 
-test('agent-role playbooks carry no stack words (they ship to every template)', () => {
-  for (const f of ['kit/core/.claude/skills/lead/SKILL.md', 'kit/core/.claude/skills/polish/SKILL.md', 'kit/core/process/worker-brief.md', 'kit/core/process/polish-brief.md', 'kit/core/docs/features/ux-decisions.md']) {
+test('agent-role playbooks and owner skills carry no stack words (they ship to every template)', () => {
+  for (const f of ['kit/core/.claude/skills/lead/SKILL.md', 'kit/core/.claude/skills/polish/SKILL.md', 'kit/core/process/worker-brief.md', 'kit/core/process/polish-brief.md', 'kit/core/docs/features/ux-decisions.md', ...OWNER_SKILLS.map((s) => `kit/core/.claude/skills/${s}/SKILL.md`)]) {
     assert.doesNotMatch(readFileSync(join(KIT_ROOT, f), 'utf8'), /vercel|supabase|next\.config|deploy-now|tauri|wasm|cargo|overcut/i, f);
+  }
+});
+
+// Each owner skill is a suggestion that offers itself first; its description loads in every session, so keep it short.
+test('owner skills have a short description and offer themselves before use', () => {
+  for (const s of OWNER_SKILLS) {
+    const text = readFileSync(join(KIT_ROOT, `kit/core/.claude/skills/${s}/SKILL.md`), 'utf8');
+    const m = text.match(/^---\nname: ([^\n]+)\ndescription: ([^\n]+)\n---/);
+    assert.ok(m, `${s} has name and description frontmatter`);
+    assert.equal(m[1], s);
+    assert.ok(m[2].length <= 240, `${s} description is ${m[2].length} chars, keep it at 240 or less`);
+    assert.match(text, /^## Offer it first$/m, `${s} offers itself first`);
   }
 });
 

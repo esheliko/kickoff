@@ -8,7 +8,34 @@ Templates for new projects. Tell a Claude session: **"create a kickoff project t
 | `templates/web-app` | Next.js 16 + Supabase + Vercel, with Deploy Manager, smoke tests and the work model. |
 | `templates/cross-platform-app` | One codebase for web (PWA), desktop and mobile: Rust engine compiled to WebAssembly and native, React UI, Tauri 2 shells, static Vercel deploy, tag-based native releases, and the work model. No backend. |
 
-Every template also gets `kit/core`: standing rules, reply tags, hooks, `process/rules.json`, CI-status scripts, the process skill, and the agent-role playbooks: `/lead` (milestone lead) with `process/worker-brief.md` for its workers, `/polish` (UI/UX polish rounds and owner UX fixes) with `process/polish-brief.md`, and the `docs/features/ux-decisions.md` register.
+Every template also gets `kit/core`: standing rules, reply tags, hooks, `process/rules.json`, CI-status scripts, the process skill, and the agent-role playbooks: `/lead` (milestone lead) with `process/worker-brief.md` for its workers, `/polish` (UI/UX polish rounds and owner UX fixes) with `process/polish-brief.md`, and the `docs/features/ux-decisions.md` register, plus the owner skills below.
+
+## Owner skills
+
+Seven skills in `kit/core/.claude/skills/` hold how the owner wants Claude to work, gathered from many sessions of real work. Every new project gets them, next to `/lead`, `/polish` and `/process`. To add them to an existing project, copy the seven folders into its `.claude/skills/`.
+
+| Skill | Covers | Offers itself when |
+|---|---|---|
+| ask-the-owner | asking only when needed, in one answerable line with a pick and a default, and closing the ask | Claude needs a decision, approval, test or setup step from the owner |
+| report-to-the-owner | one place to report, when to stay quiet, links in the message, plain human writing | Claude writes a result, status, build hand-off or summary |
+| manage-the-work | finish lines, catching stalls, how far to go alone, model choice, time boxes | Claude coordinates threads or workers, or runs long work while the owner is away |
+| verify-before-done | checking on the build the owner will use, treating others' "fixed" as a claim | Claude is about to say done, fixed, live or ready, or hand over a build |
+| user-simulation | simulated people from first-timers to picky pros, findings checked in code, the quality bar | UI or UX work, a polish pass, a release to real users |
+| guardrails | free-tier budgets (CI, deploys, server CPU), what always waits for a yes | a step could cost money, use quota, delete, touch private data or publish |
+| learning-loop | turning misses into rule changes, and repeated lessons into checks | the owner corrects Claude or reports a miss |
+
+**How they behave.** Each skill is a suggestion. When one fits, Claude offers it in one line (the skill, why, what it adds) and waits for a yes. Naming a skill, or saying "use the skills", is the yes. When three or more fit, Claude offers them together and one yes covers the set. With nobody there to answer, Claude uses a skill only if the request already said yes, and otherwise names it in its next report. When they clash, the owner's request comes first, then the project's rules, then the skills. The "Always waits for a yes" list in guardrails holds either way.
+
+**Getting the most from them.**
+- Say the finish line and the limits in one message: what done looks like, by when, and what must not happen. Then go away.
+- Start big work with "use the skills". That skips the offers.
+- Answer a bundled offer in one word: "yes", or "yes, not user-simulation".
+- Give them a test account, sample data and access to the build you will use. Without these, checks fall back to code reading and your device checklist grows.
+- When something is wrong, say it once in plain words. learning-loop turns it into a rule or a check.
+- Merges, money, deletes and anything public stay with you unless you hand them over in the request.
+- Review at the end: ask for one report, not updates along the way.
+
+Keep the skills stack-neutral and their descriptions short (descriptions load in every session); `npm test` checks both.
 
 ## Seeds
 A seed is project-specific starter content layered on a template (docs, roadmap, extra modules). `seeds/overcut` turns `cross-platform-app` into Overcut, a free cross-platform video editor: product docs, roadmap, architecture, implementation plan, ADRs, engine crate skeleton and an empty responsive editor shell. Run the workflow with `template=cross-platform-app`, `seed=overcut`.
